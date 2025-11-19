@@ -148,6 +148,58 @@ def test_verbose_logging_outputs_summary_and_warnings(tmp_path, capsys):
         assert "Start marker found" in content or "End marker found" in content
 
 
+def test_nested_and_sequential_pairs(tmp_path):
+    base = Path(__file__).resolve().parent / "fixtures"
+    test_cases = base / "test_cases.pdf"
+    in_pdf = str(test_cases)
+    out_pdf = tmp_path / "out_nested.pdf"
+    # Pairs: inner Start2/End2 and outer Start1/End1 exist on page index 5 in generator
+    args = ["--input", in_pdf, "--output", str(out_pdf), "--notes-area", "72", "600", "540", "760", "--exclude", "Start2:", "End2:", "--exclude", "Start1:", "End1:"]
+    assert main(args) == 0
+    doc = fitz.open(str(out_pdf))
+    page = doc[5]
+    notes = page.get_textbox(fitz.Rect(72, 600, 540, 760))
+    # Both inner and outer should be removed
+    assert "Start1:" not in notes and "End1:" not in notes
+    assert "Start2:" not in notes and "End2:" not in notes
+    doc.close()
+
+
+def test_multiple_pairs_in_one_note(tmp_path):
+    # Create a small pdf with a note containing two separate pairs
+    p = tmp_path / "multi_in.pdf"
+    doc = fitz.open()
+    page = doc.new_page()
+    notes_rect = fitz.Rect(72, 600, 540, 760)
+    notes_text = "AStart: sensitive A content AEnd:\nOther text\nBStart: sensitive B content BEnd:"
+    page.insert_textbox(notes_rect, notes_text)
+    doc.save(str(p))
+    doc.close()
+    out = tmp_path / "out_multi.pdf"
+    args = ["--input", str(p), "--output", str(out), "--notes-area", "72", "600", "540", "760", "--exclude", "AStart:", "AEnd:", "--exclude", "BStart:", "BEnd:"]
+    assert main(args) == 0
+    doc = fitz.open(str(out))
+    notes_after = doc[0].get_textbox(notes_rect)
+    assert "AStart:" not in notes_after and "AEnd:" not in notes_after
+    assert "BStart:" not in notes_after and "BEnd:" not in notes_after
+    doc.close()
+
+
+def test_pdf_integrity_non_edited(tmp_path):
+    base = Path(__file__).resolve().parent / "fixtures"
+    test_cases = base / "test_cases.pdf"
+    doc_before = fitz.open(str(test_cases))
+    body_text_before = doc_before[0].get_textbox(fitz.Rect(72, 72, 540, 400))
+    doc_before.close()
+    out_pdf = tmp_path / "out_integrity.pdf"
+    args = ["--input", str(test_cases), "--output", str(out_pdf), "--notes-area", "72", "600", "540", "760", "--exclude", "Start2:", "End2:"]
+    assert main(args) == 0
+    doc_after = fitz.open(str(out_pdf))
+    body_text_after = doc_after[0].get_textbox(fitz.Rect(72, 72, 540, 400))
+    assert body_text_before == body_text_after
+    doc_after.close()
+
+
 def test_exclude_pairs_count_and_validation(tmp_path):
     p_in = tmp_path / "in.pdf"
     p_out = tmp_path / "out.pdf"

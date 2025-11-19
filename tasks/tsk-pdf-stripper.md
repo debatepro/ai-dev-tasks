@@ -83,9 +83,9 @@
 
 ### 5.0 Automated Unit and Integration Tests
 
-- [ ] 5.1 Use `pytest` for all tests, using the `test_cases.pdf` as the primary input.
-- [ ] 5.2 Test correct marker-based exclusion and content removal.
-- [ ] 5.3 Test warning logic for all specified ambiguity cases:
+- [x] 5.1 Use `pytest` for all tests, using the `test_cases.pdf` as the primary input.
+- [x] 5.2 Test correct marker-based exclusion and content removal.
+- [x] 5.3 Test warning logic for all specified ambiguity cases:
   - [ ] 5.3.1 Missing start marker.
   - [ ] 5.3.2 Missing end marker.
   - [ ] 5.3.3 Markers out of order.
