@@ -1,6 +1,11 @@
 import os
 import tempfile
+import sys
 import fitz
+
+# Ensure project root (ai-dev-tasks) is on sys.path so tests can import module
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from pdf_section_remover import is_text_based_pdf, main
 
 
