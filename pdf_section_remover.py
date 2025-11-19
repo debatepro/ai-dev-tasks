@@ -130,6 +130,118 @@ def words_in_notes_for_page(page: "fitz.Page", notes_rect: fitz.Rect) -> list[di
     return filtered
 
 
+def _build_notes_mapping(filtered_words: list[dict]) -> tuple[str, list[dict]]:
+    """Given a filtered words list, build notes_text and assign char_start and char_end."""
+    notes_text = ""
+    char_index = 0
+    last_line = None
+    for item in filtered_words:
+        # reset any previous char positions
+        item.pop("char_start", None)
+        item.pop("char_end", None)
+    for item in filtered_words:
+        if last_line is None:
+            item["char_start"] = char_index
+            notes_text += item["word"]
+            char_index += len(item["word"])
+            item["char_end"] = char_index
+            last_line = item["line_no"]
+        else:
+            if item["line_no"] != last_line:
+                notes_text += "\n"
+                char_index += 1
+                last_line = item["line_no"]
+                item["char_start"] = char_index
+                notes_text += item["word"]
+                char_index += len(item["word"])
+                item["char_end"] = char_index
+            else:
+                notes_text += " "
+                char_index += 1
+                item["char_start"] = char_index
+                notes_text += item["word"]
+                char_index += len(item["word"])
+                item["char_end"] = char_index
+    for item in filtered_words:
+        item["notes_text"] = notes_text
+    return notes_text, filtered_words
+
+
+def compute_redactions_for_page(page: "fitz.Page", notes_rect: fitz.Rect, exclude_pairs: list[Tuple[str, str]], page_number: int = 0):
+    """Compute redaction rectangles and warnings for a given page and notes area.
+
+    Returns (redaction_rects, warnings)
+    - redaction_rects: list[fitz.Rect]
+    - warnings: list[dict]: {reason, page, location_char_index, location_type}
+    """
+    filtered = words_in_notes_for_page(page, notes_rect)
+    # we'll maintain removed flags
+    for f in filtered:
+        f["removed"] = False
+
+    redaction_rects: list[fitz.Rect] = []
+    warnings: list[dict] = []
+
+    def rebuild_mapping():
+        # build mapping only for non-removed words
+        non_removed = [w for w in filtered if not w.get("removed", False)]
+        return _build_notes_mapping(non_removed)
+
+    for pair in exclude_pairs:
+        start_marker, end_marker = pair
+        notes_text, non_removed_words = rebuild_mapping()
+        if not notes_text:
+            # nothing to do
+            # Still check for markers in body? Not in this function.
+            if start_marker in notes_text or end_marker in notes_text:
+                pass
+            continue
+
+        # first instance of start_marker
+        start_idx = notes_text.find(start_marker)
+        end_idx = notes_text.find(end_marker)
+        if start_idx == -1 and end_idx == -1:
+            warnings.append({"reason": "Both markers missing", "page": page_number, "location": 0, "location_type": "beginning"})
+            continue
+        if start_idx != -1 and end_idx == -1:
+            warnings.append({"reason": "Start marker found, end marker missing", "page": page_number, "location": start_idx + len(start_marker), "location_type": "after_start"})
+            continue
+        if start_idx == -1 and end_idx != -1:
+            warnings.append({"reason": "End marker found, start marker missing", "page": page_number, "location": 0, "location_type": "beginning"})
+            continue
+        # both found: ensure end appears after start
+        end_idx_after_start = notes_text.find(end_marker, start_idx + len(start_marker))
+        if end_idx_after_start == -1:
+            warnings.append({"reason": "End marker not after start marker", "page": page_number, "location": end_idx, "location_type": "end_out_of_order"})
+            continue
+        # now we have a deletion range
+        redact_start = start_idx
+        redact_end = end_idx_after_start + len(end_marker)
+        # collect words overlapping the char range
+        overlapping_words = []
+        for w in non_removed_words:
+            if w["char_start"] < redact_end and w["char_end"] > redact_start:
+                overlapping_words.append(w)
+        if not overlapping_words:
+            # no words found in range — possibly markers exist in lines not mapped
+            warnings.append({"reason": "Markers present but no words found in range", "page": page_number, "location": redact_start, "location_type": "position"})
+            continue
+        # union bbox
+        x0 = min(w["bbox"].x0 for w in overlapping_words)
+        y0 = min(w["bbox"].y0 for w in overlapping_words)
+        x1 = max(w["bbox"].x1 for w in overlapping_words)
+        y1 = max(w["bbox"].y1 for w in overlapping_words)
+        r = fitz.Rect(x0, y0, x1, y1)
+        redaction_rects.append(r)
+        # mark words as removed
+        for w in overlapping_words:
+            # find and mark in filtered
+            for ff in filtered:
+                if ff is w:
+                    ff["removed"] = True
+    return redaction_rects, warnings
+
+
 def main(argv: List[str] | None = None) -> int:
     args = parse_args(argv)
     try:

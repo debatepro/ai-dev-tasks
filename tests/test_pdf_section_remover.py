@@ -8,7 +8,7 @@ import pytest
 # Ensure project root (ai-dev-tasks) is on sys.path so tests can import module
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pdf_section_remover import is_text_based_pdf, main, words_in_notes_for_page
+from pdf_section_remover import is_text_based_pdf, main, words_in_notes_for_page, compute_redactions_for_page
 
 
 def make_sample_pdf(path: str, text: str = "Sample notes text"):
@@ -68,6 +68,39 @@ def test_words_in_notes_mapping_and_text(tmp_path):
     notes_text = words[0]["notes_text"]
     assert "Script:" in notes_text
     assert "Participant Notes:" in notes_text
+    doc.close()
+
+
+def test_compute_redactions_basic_and_warnings():
+    base = Path(__file__).resolve().parent / "fixtures"
+    test_cases = base / "test_cases.pdf"
+    doc = fitz.open(str(test_cases))
+    # Page 1: proper start/end order
+    page_index = 1
+    page = doc[page_index]
+    notes_rect = fitz.Rect(72, 600, 540, 760)
+    redactions, warnings = compute_redactions_for_page(page, notes_rect, [("Script:", "Participant Notes:")], page_index)
+    assert isinstance(redactions, list)
+    assert len(redactions) >= 1
+    assert warnings == [] or isinstance(warnings, list)
+    # Page 2: start marker found, end missing
+    page = doc[2]
+    redactions, warnings = compute_redactions_for_page(page, notes_rect, [("StartMarker:", "EndMarker:")], 2)
+    assert redactions == []
+    assert any(w["reason"] == "Start marker found, end marker missing" for w in warnings)
+    # Page 3: end marker found, start missing
+    page = doc[3]
+    # pass pair where start is StartMarker and end is EndMarker (start missing)
+    redactions, warnings = compute_redactions_for_page(page, notes_rect, [("StartMarker:", "EndMarker:")], 3)
+    assert redactions == []
+    assert any(w["reason"] == "End marker found, start marker missing" for w in warnings)
+    # Page 4: out-of-order markers
+    page = doc[4]
+    # supply pair where start should be StartOnly and end EndOnly: but notes contain EndOnly then StartOnly (out-of-order)
+    redactions, warnings = compute_redactions_for_page(page, notes_rect, [("StartOnly:", "EndOnly:")], 4)
+    assert redactions == []
+    # Should record out-of-order / end-not-after-start warning
+    assert any("End marker not after start marker" in w.get("reason", "") or "Markers present" in w.get("reason", "") for w in warnings)
     doc.close()
 
 
