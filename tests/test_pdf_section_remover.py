@@ -110,7 +110,8 @@ def test_main_applies_redaction_and_preserves_body_marker(tmp_path):
     in_pdf = str(test_cases)
     out_pdf = tmp_path / "out_redacted.pdf"
     # Apply redaction for Script/Participant pair
-    args = ["--input", in_pdf, "--output", str(out_pdf), "--notes-area", "72", "600", "540", "760", "--exclude", "Script:", "Participant Notes:"]
+    warn_file = tmp_path / "warnings.txt"
+    args = ["--input", in_pdf, "--output", str(out_pdf), "--notes-area", "72", "600", "540", "760", "--exclude", "Script:", "Participant Notes:", "--warnings-file", str(warn_file)]
     assert main(args) == 0
     # Open output and ensure redaction happened on page 1 in notes area
     doc = fitz.open(str(out_pdf))
@@ -125,6 +126,10 @@ def test_main_applies_redaction_and_preserves_body_marker(tmp_path):
     assert "StartBody:" in body_text
     assert "EndBody:" in body_text
     doc.close()
+    # warnings file should include entries if any
+    if warn_file.exists():
+        content = open(str(warn_file), "r", encoding="utf-8").read()
+        assert "Page" in content
 
 
 def test_exclude_pairs_count_and_validation(tmp_path):

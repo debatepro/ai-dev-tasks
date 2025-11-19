@@ -242,6 +242,58 @@ def compute_redactions_for_page(page: "fitz.Page", notes_rect: fitz.Rect, exclud
     return redaction_rects, warnings
 
 
+def _find_word_by_char_index(words: list[dict], char_index: int) -> dict | None:
+    for w in words:
+        if w.get("char_start") <= char_index <= w.get("char_end"):
+            return w
+    # if none, return first word after index
+    for w in words:
+        if w.get("char_start") > char_index:
+            return w
+    return None
+
+
+def insert_warning_in_page(page: "fitz.Page", notes_rect: fitz.Rect, warning: dict):
+    """Insert visible warning text inline into the page's notes area.
+
+    Warning dict should include: reason, page (int), location (char index), location_type
+    """
+    # get current words in notes to map location to bbox
+    words = words_in_notes_for_page(page, notes_rect)
+    notes_text, words = _build_notes_mapping(words)
+    w = None
+    xpos = notes_rect.x0 + 4
+    ypos = notes_rect.y0 + 4
+    # location types: beginning, after_start, position, end_out_of_order
+    loc_type = warning.get("location_type")
+    loc = warning.get("location", 0)
+    if loc_type in ("after_start", "position", "end_out_of_order"):
+        w = _find_word_by_char_index(words, loc)
+        if w:
+            # place just after the word; ensure inside notes_rect
+            xpos = min(notes_rect.x1 - 4, w["bbox"].x1 + 6)
+            ypos = w["bbox"].y0
+    elif loc_type == "beginning":
+        xpos = notes_rect.x0 + 4
+        ypos = notes_rect.y0 + 4
+    else:
+        xpos = notes_rect.x0 + 4
+        ypos = notes_rect.y0 + 4
+
+    text = f"%%%%%%%% WARNING: {warning.get('reason')} %%%%%%%%"
+    # draw a small background rect to make it visible
+    # compute textbox size approximations
+    width = max(100, notes_rect.width - 8)
+    height = 16
+    r = fitz.Rect(xpos - 2, ypos - 2, xpos + width, ypos + height)
+    try:
+        page.draw_rect(r, color=(0.8, 0.8, 0.0), fill=(1, 1, 0))
+        page.insert_textbox(r, text, fontname="helv", fontsize=10, color=(0, 0, 0))
+    except Exception:
+        # fallback: write plain text without background
+        page.insert_text((xpos, ypos), text)
+
+
 def main(argv: List[str] | None = None) -> int:
     args = parse_args(argv)
     try:
@@ -287,6 +339,12 @@ def main(argv: List[str] | None = None) -> int:
             p.add_redact_annot(r, fill=(1, 1, 1))
         # apply redactions for this page
         p.apply_redactions()
+
+    # Insert inline warnings after redactions so they are visible
+    for w in all_warnings:
+        page_idx = w.get("page", 0)
+        p = doc[page_idx]
+        insert_warning_in_page(p, notes_area, w)
 
     # Save output
     try:
