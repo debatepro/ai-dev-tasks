@@ -3,6 +3,7 @@ import tempfile
 import sys
 import fitz
 from pathlib import Path
+import pytest
 
 # Ensure project root (ai-dev-tasks) is on sys.path so tests can import module
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -78,6 +79,24 @@ def test_notes_area_validation(tmp_path):
     # invalid bounding box x0 >= x1
     args = ["--input", str(p_in), "--output", str(p_out), "--notes-area", "100", "0", "50", "200", "--exclude", "Start", "End"]
     assert main(args) == 2
+
+
+def test_missing_required_flags(tmp_path):
+    p_in = tmp_path / "in.pdf"
+    p_out = tmp_path / "out.pdf"
+    make_sample_pdf(str(p_in), text="Hello world")
+    # Missing input
+    args = ["--output", str(p_out), "--notes-area", "0", "0", "600", "800", "--exclude", "Start", "End"]
+    with pytest.raises(SystemExit):
+        main(args)
+    # Missing output
+    args = ["--input", str(p_in), "--notes-area", "0", "0", "600", "800", "--exclude", "Start", "End"]
+    with pytest.raises(SystemExit):
+        main(args)
+    # Missing notes area
+    args = ["--input", str(p_in), "--output", str(p_out), "--exclude", "Start", "End"]
+    with pytest.raises(SystemExit):
+        main(args)
     # invalid bounding box y0 >= y1
     args = ["--input", str(p_in), "--output", str(p_out), "--notes-area", "0", "200", "100", "50", "--exclude", "Start", "End"]
     assert main(args) == 2
