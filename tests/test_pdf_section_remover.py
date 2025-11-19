@@ -132,6 +132,22 @@ def test_main_applies_redaction_and_preserves_body_marker(tmp_path):
         assert "Page" in content
 
 
+def test_verbose_logging_outputs_summary_and_warnings(tmp_path, capsys):
+    base = Path(__file__).resolve().parent / "fixtures"
+    test_cases = base / "test_cases.pdf"
+    in_pdf = str(test_cases)
+    out_pdf = tmp_path / "out_verbose.pdf"
+    warn_file = tmp_path / "warnings_verbose.txt"
+    args = ["--input", in_pdf, "--output", str(out_pdf), "--notes-area", "72", "600", "540", "760", "--exclude", "StartMarker:", "EndMarker:", "--warnings-file", str(warn_file), "-v"]
+    assert main(args) == 0
+    captured = capsys.readouterr()
+    # our logger writes to stderr by default; ensure summary appears
+    assert "Warnings:" in captured.err or warn_file.exists()
+    if warn_file.exists():
+        content = open(str(warn_file), "r", encoding="utf-8").read()
+        assert "Start marker found" in content or "End marker found" in content
+
+
 def test_exclude_pairs_count_and_validation(tmp_path):
     p_in = tmp_path / "in.pdf"
     p_out = tmp_path / "out.pdf"

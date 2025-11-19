@@ -9,11 +9,20 @@ from __future__ import annotations
 import argparse
 import sys
 from typing import List, Tuple
+import logging
 
 try:
     import fitz  # PyMuPDF
 except Exception:
     fitz = None
+
+# Module logger
+logger = logging.getLogger("pdf_section_remover")
+handler = logging.StreamHandler()
+formatter = logging.Formatter("%(levelname)s:%(name)s:%(message)s")
+handler.setFormatter(formatter)
+logger.addHandler(handler)
+logger.propagate = False
 
 
 def parse_args(argv: List[str] = None) -> argparse.Namespace:
@@ -311,6 +320,12 @@ def main(argv: List[str] | None = None) -> int:
         print(f"Error: failed to open PDF for validation: {e}")
         return 3
 
+    # Configure logging level
+    if args.verbose and args.verbose > 0:
+        logger.setLevel(logging.INFO)
+    else:
+        logger.setLevel(logging.WARNING)
+
     # Main redaction flow
     if args.verbose:
         print(f"Processing '{args.input}' into '{args.output}' with excludes: {args.exclude}")
@@ -331,6 +346,9 @@ def main(argv: List[str] | None = None) -> int:
             page_redactions[i] = redaction_rects
         if warnings:
             all_warnings.extend(warnings)
+            for w in warnings:
+                # Log per-warning info
+                logger.info(f"Warning: Page {w.get('page')}: {w.get('reason')} at {w.get('location')} ({w.get('location_type')})")
 
     # Apply redactions per page (if any)
     for page_idx, rects in page_redactions.items():
@@ -361,10 +379,10 @@ def main(argv: List[str] | None = None) -> int:
                 for w in all_warnings:
                     wf.write(f"Page {w.get('page')}: {w.get('reason')} at {w.get('location')} ({w.get('location_type')})\n")
         except Exception as e:
-            print(f"Warning: failed to write warnings file: {e}")
+            logger.warning(f"Warning: failed to write warnings file: {e}")
 
     if args.verbose:
-        print(f"Processing complete. Warnings: {len(all_warnings)}")
+        logger.info(f"Processing complete. Warnings: {len(all_warnings)}")
 
     return 0
 
