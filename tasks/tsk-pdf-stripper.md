@@ -70,10 +70,10 @@
 - [ ] 2.5 Confirm slide layout/images are preserved.
 
 ### 3.0 Inline Warning Insertion
-
-- [ ] 3.1 Implement warning insertion logic according to the **specific placement rules** defined in the PRD's "Exclusion and Warning Logic" section.
-- [ ] 3.2 Warning format: `%%%%%%%% WARNING: [Reason] %%%%%%%%`.
-- [ ] 3.3 Ensure warning does not disrupt PDF rendering or other formatting.
+ 
+- [x] 3.1 Implement warning insertion logic according to the **specific placement rules** defined in the PRD's "Exclusion and Warning Logic" section.
+- [x] 3.2 Warning format: `%%%%%%%% WARNING: [Reason] %%%%%%%%`.
+- [x] 3.3 Ensure warning does not disrupt PDF rendering or other formatting.
 
 ### 4.0 Output & Logging
 
