@@ -2,6 +2,7 @@ import os
 import tempfile
 import sys
 import fitz
+from pathlib import Path
 
 # Ensure project root (ai-dev-tasks) is on sys.path so tests can import module
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
