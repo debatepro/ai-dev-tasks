@@ -34,7 +34,7 @@
 -### 0.0 Setup and Test Data
 
 - [x] 0.1 Create and checkout a new branch `feature/pdf-slide-section-remover`.
-- [ ] 0.2 Initialize/prepare repository folder structure for scripts, CLI, and tests.
+- [x] 0.2 Initialize/prepare repository folder structure for scripts, CLI, and tests.
 - [ ] 0.3 **Create `test_cases.pdf`**: Generate a comprehensive test PDF that includes:
   - Slides with and without notes.
   - Notes containing text that matches exclusion markers in the main slide body (to test for false positives).
