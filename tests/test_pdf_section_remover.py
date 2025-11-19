@@ -8,7 +8,7 @@ import pytest
 # Ensure project root (ai-dev-tasks) is on sys.path so tests can import module
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pdf_section_remover import is_text_based_pdf, main
+from pdf_section_remover import is_text_based_pdf, main, words_in_notes_for_page
 
 
 def make_sample_pdf(path: str, text: str = "Sample notes text"):
@@ -53,6 +53,22 @@ def test_test_cases_pdf_and_real_pdf_texts(tmp_path):
     doc.close()
     if real_pdf.exists():
         assert is_text_based_pdf(str(real_pdf))
+
+
+def test_words_in_notes_mapping_and_text(tmp_path):
+    base = Path(__file__).resolve().parent / "fixtures"
+    test_cases = base / "test_cases.pdf"
+    doc = fitz.open(str(test_cases))
+    page = doc[1]
+    notes_rect = fitz.Rect(72, 600, 540, 760)
+    words = words_in_notes_for_page(page, notes_rect)
+    assert isinstance(words, list)
+    assert len(words) > 0
+    # Ensure reconstructed notes_text contains expected markers
+    notes_text = words[0]["notes_text"]
+    assert "Script:" in notes_text
+    assert "Participant Notes:" in notes_text
+    doc.close()
 
 
 def test_exclude_pairs_count_and_validation(tmp_path):

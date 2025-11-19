@@ -69,6 +69,67 @@ def is_text_based_pdf(path: str) -> bool:
     return False
 
 
+def words_in_notes_for_page(page: "fitz.Page", notes_rect: fitz.Rect) -> list[dict]:
+    """Return a list of words (with their bboxes) that fall inside the notes_rect.
+
+    Each dict item contains:
+        - word: str
+        - bbox: fitz.Rect
+        - block_no, line_no, word_no
+        - char_start, char_end : indices in the reconstructed notes string
+    """
+    words = page.get_text("words")  # list of (x0, y0, x1, y1, word, block_no, line_no, word_no)
+    filtered = []
+    for w in words:
+        x0, y0, x1, y1, text, blockno, lineno, wordno = w
+        bbox = fitz.Rect(x0, y0, x1, y1)
+        if bbox.intersects(notes_rect):
+            filtered.append({
+                "word": text,
+                "bbox": bbox,
+                "block_no": blockno,
+                "line_no": lineno,
+                "word_no": wordno,
+            })
+
+    # Now build a notes-text string and assign char positions
+    notes_text = ""
+    char_index = 0
+    last_line = None
+    for item in filtered:
+        if last_line is None:
+            # start of first line
+            item["char_start"] = char_index
+            notes_text += item["word"]
+            char_index += len(item["word"])
+            item["char_end"] = char_index
+            last_line = item["line_no"]
+        else:
+            if item["line_no"] != last_line:
+                # line break
+                notes_text += "\n"
+                char_index += 1
+                last_line = item["line_no"]
+                item["char_start"] = char_index
+                notes_text += item["word"]
+                char_index += len(item["word"])
+                item["char_end"] = char_index
+            else:
+                # same line, add space before word
+                notes_text += " "
+                char_index += 1
+                item["char_start"] = char_index
+                notes_text += item["word"]
+                char_index += len(item["word"])
+                item["char_end"] = char_index
+
+    # attach the reconstructed notes_text to every item for convenience
+    for item in filtered:
+        item["notes_text"] = notes_text
+
+    return filtered
+
+
 def main(argv: List[str] | None = None) -> int:
     args = parse_args(argv)
     try:
