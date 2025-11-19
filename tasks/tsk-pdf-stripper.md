@@ -13,7 +13,6 @@
   (stored in `tests/fixtures/test_cases.pdf`)
 - `sample_output.pdf`  
   Reference output for correctness checks.
-  
 - `tests/fixtures/real-pdf-test.pdf`
   A user-provided, real-world PDF for sanity checks and additional validation.
 
@@ -48,7 +47,12 @@
 
 ### 1.0 CLI Development
 
-- [ ] 1.1 Design argument parsing for 1-4 exclusion pairs (`--exclude` flags: start/end marker).
+- [x] 1.1 Design argument parsing for 1-4 exclusion pairs (`--exclude` flags: start/end marker).
+- [x] 1.2 Add mandatory flags for input (`--input`), output (`--output`), and the notes bounding box (`--notes-area x0 y0 x1 y1`).
+- [x] 1.3 Add optional verbosity or warning-output flag.
+- [x] 1.4 Validate user input for exclusion pair count, marker content, and valid `notes-area` coordinates.
+- [x] 1.5 Implement help/usage output and error handling for CLI edge cases.
+
 - [ ] 1.2 Add mandatory flags for input (`--input`), output (`--output`), and the notes bounding box (`--notes-area x0 y0 x1 y1`).
 - [ ] 1.3 Add optional verbosity or warning-output flag.
 - [ ] 1.4 Validate user input for exclusion pair count, marker content, and valid `notes-area` coordinates.
