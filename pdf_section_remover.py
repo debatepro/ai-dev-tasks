@@ -38,6 +38,10 @@ def parse_args(argv: List[str] = None) -> argparse.Namespace:
         help="Exclusion pair: start-marker end-marker. Repeat up to 4 times.",
     )
     parser.add_argument("--verbose", "-v", action="count", default=0)
+    parser.add_argument(
+        "--warnings-file",
+        help="Optional path to write a warnings summary (plain text)",
+    )
     args = parser.parse_args(argv)
     return args
 
@@ -45,6 +49,10 @@ def parse_args(argv: List[str] = None) -> argparse.Namespace:
 def validate_args(args: argparse.Namespace) -> None:
     if args.exclude is None or len(args.exclude) < 1 or len(args.exclude) > 4:
         raise SystemExit("You must provide 1-4 --exclude START END pairs.")
+    # Ensure each pair has non-empty marker strings
+    for pair in args.exclude:
+        if not pair or len(pair) != 2 or not pair[0].strip() or not pair[1].strip():
+            raise SystemExit("Each --exclude must have two non-empty markers: START END")
     x0, y0, x1, y1 = args.notes_area
     if not (x0 < x1 and y0 < y1):
         raise SystemExit("Invalid --notes-area coordinates: x0 < x1 and y0 < y1 is required.")

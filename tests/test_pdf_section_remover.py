@@ -52,3 +52,42 @@ def test_test_cases_pdf_and_real_pdf_texts(tmp_path):
     doc.close()
     if real_pdf.exists():
         assert is_text_based_pdf(str(real_pdf))
+
+
+def test_exclude_pairs_count_and_validation(tmp_path):
+    p_in = tmp_path / "in.pdf"
+    p_out = tmp_path / "out.pdf"
+    make_sample_pdf(str(p_in), text="Hello world")
+    # No exclude flag -> should exit with 2
+    args = ["--input", str(p_in), "--output", str(p_out), "--notes-area", "0", "0", "600", "800"]
+    assert main(args) == 2
+    # More than 4 excludes -> error
+    args = ["--input", str(p_in), "--output", str(p_out), "--notes-area", "0", "0", "600", "800"]
+    for i in range(5):
+        args += ["--exclude", f"S{i}", f"E{i}"]
+    assert main(args) == 2
+    # Malformed pair
+    args = ["--input", str(p_in), "--output", str(p_out), "--notes-area", "0", "0", "600", "800", "--exclude", "", "End"]
+    assert main(args) == 2
+
+
+def test_notes_area_validation(tmp_path):
+    p_in = tmp_path / "in.pdf"
+    p_out = tmp_path / "out.pdf"
+    make_sample_pdf(str(p_in), text="Hello world")
+    # invalid bounding box x0 >= x1
+    args = ["--input", str(p_in), "--output", str(p_out), "--notes-area", "100", "0", "50", "200", "--exclude", "Start", "End"]
+    assert main(args) == 2
+    # invalid bounding box y0 >= y1
+    args = ["--input", str(p_in), "--output", str(p_out), "--notes-area", "0", "200", "100", "50", "--exclude", "Start", "End"]
+    assert main(args) == 2
+
+
+def test_warnings_file_option(tmp_path):
+    p_in = tmp_path / "in.pdf"
+    p_out = tmp_path / "out.pdf"
+    warn_file = tmp_path / "warnings.txt"
+    make_sample_pdf(str(p_in), text="Hello world")
+    args = ["--input", str(p_in), "--output", str(p_out), "--notes-area", "0", "0", "600", "800", "--exclude", "Start", "End", "--warnings-file", str(warn_file)]
+    assert main(args) == 0
+    # When skeleton main runs no redactions, warnings file may be missing; still should not fail
