@@ -33,3 +33,21 @@ def test_main_succeeds_with_minimal_args(tmp_path):
     # Should not raise; exit code 0 indicates success
     assert main(args) == 0
     assert p_out.exists()
+
+
+def test_test_cases_pdf_and_real_pdf_texts(tmp_path):
+    # Paths within tests/fixtures
+    base = Path(__file__).resolve().parent / "fixtures"
+    test_cases = base / "test_cases.pdf"
+    real_pdf = base / "real-pdf-test.pdf"
+    assert test_cases.exists()
+    assert is_text_based_pdf(str(test_cases))
+    # Ensure sample markers exist in notes area on specific page by extracting rect
+    doc = fitz.open(str(test_cases))
+    page = doc[1]  # page index 1 contains proper start/end
+    text = page.get_textbox(fitz.Rect(72, 600, 540, 760))
+    assert "Script:" in text
+    assert "Participant Notes:" in text
+    doc.close()
+    if real_pdf.exists():
+        assert is_text_based_pdf(str(real_pdf))
