@@ -10,8 +10,12 @@
   Unit tests (using `pytest`) to verify exclusion logic and warning behavior.
 - `test_cases.pdf`  
   A comprehensive input PDF created specifically for QA and development, covering all edge cases.
+  (stored in `tests/fixtures/test_cases.pdf`)
 - `sample_output.pdf`  
   Reference output for correctness checks.
+  
+- `tests/fixtures/real-pdf-test.pdf`
+  A user-provided, real-world PDF for sanity checks and additional validation.
 
 ## Notes
 
@@ -35,7 +39,7 @@
 
 - [x] 0.1 Create and checkout a new branch `feature/pdf-slide-section-remover`.
 - [x] 0.2 Initialize/prepare repository folder structure for scripts, CLI, and tests.
-- [ ] 0.3 **Create `test_cases.pdf`**: Generate a comprehensive test PDF that includes:
+- [x] 0.3 **Create `test_cases.pdf`**: Generate a comprehensive test PDF that includes:
   - Slides with and without notes.
   - Notes containing text that matches exclusion markers in the main slide body (to test for false positives).
   - All warning conditions: missing start/end markers, out-of-order markers.
