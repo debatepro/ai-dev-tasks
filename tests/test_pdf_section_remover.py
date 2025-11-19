@@ -104,6 +104,29 @@ def test_compute_redactions_basic_and_warnings():
     doc.close()
 
 
+def test_main_applies_redaction_and_preserves_body_marker(tmp_path):
+    base = Path(__file__).resolve().parent / "fixtures"
+    test_cases = base / "test_cases.pdf"
+    in_pdf = str(test_cases)
+    out_pdf = tmp_path / "out_redacted.pdf"
+    # Apply redaction for Script/Participant pair
+    args = ["--input", in_pdf, "--output", str(out_pdf), "--notes-area", "72", "600", "540", "760", "--exclude", "Script:", "Participant Notes:"]
+    assert main(args) == 0
+    # Open output and ensure redaction happened on page 1 in notes area
+    doc = fitz.open(str(out_pdf))
+    page = doc[1]
+    notes_text_after = page.get_textbox(fitz.Rect(72, 600, 540, 760))
+    # The markers should not be present in the notes area
+    assert "Script:" not in notes_text_after
+    assert "Participant Notes:" not in notes_text_after
+    # Body marker page should remain unchanged
+    page_body = doc[6]
+    body_text = page_body.get_textbox(fitz.Rect(72, 72, 540, 400))
+    assert "StartBody:" in body_text
+    assert "EndBody:" in body_text
+    doc.close()
+
+
 def test_exclude_pairs_count_and_validation(tmp_path):
     p_in = tmp_path / "in.pdf"
     p_out = tmp_path / "out.pdf"

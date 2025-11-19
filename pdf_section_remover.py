@@ -259,20 +259,54 @@ def main(argv: List[str] | None = None) -> int:
         print(f"Error: failed to open PDF for validation: {e}")
         return 3
 
-    # Placeholder: main redaction flow would go here.
+    # Main redaction flow
     if args.verbose:
         print(f"Processing '{args.input}' into '{args.output}' with excludes: {args.exclude}")
 
-    # We'll simply copy the input to output for now: minimal baseline behavior.
     try:
-        with open(args.input, "rb") as fr, open(args.output, "wb") as fw:
-            fw.write(fr.read())
+        doc = fitz.open(args.input)
     except Exception as e:
-        print(f"Error writing output file: {e}")
+        print(f"Error opening input PDF: {e}")
+        return 3
+
+    exclude_pairs = args.exclude or []
+    notes_area = fitz.Rect(*args.notes_area)
+    all_warnings: list[dict] = []
+    page_redactions: dict[int, list[fitz.Rect]] = {}
+    for i, page in enumerate(doc):
+        redaction_rects, warnings = compute_redactions_for_page(page, notes_area, exclude_pairs, i)
+        if redaction_rects:
+            page_redactions[i] = redaction_rects
+        if warnings:
+            all_warnings.extend(warnings)
+
+    # Apply redactions per page (if any)
+    for page_idx, rects in page_redactions.items():
+        p = doc[page_idx]
+        for r in rects:
+            p.add_redact_annot(r, fill=(1, 1, 1))
+        # apply redactions for this page
+        p.apply_redactions()
+
+    # Save output
+    try:
+        doc.save(args.output)
+        doc.close()
+    except Exception as e:
+        print(f"Error saving output PDF: {e}")
         return 4
 
+    # Write warnings if requested
+    if args.warnings_file:
+        try:
+            with open(args.warnings_file, "w", encoding="utf-8") as wf:
+                for w in all_warnings:
+                    wf.write(f"Page {w.get('page')}: {w.get('reason')} at {w.get('location')} ({w.get('location_type')})\n")
+        except Exception as e:
+            print(f"Warning: failed to write warnings file: {e}")
+
     if args.verbose:
-        print("Done (no redactions performed in this skeleton).")
+        print(f"Processing complete. Warnings: {len(all_warnings)}")
 
     return 0
 
